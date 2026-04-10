@@ -1,0 +1,126 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  USER
+  ADMIN
+}
+
+enum PromptCategoryEnum {
+  CODING
+  INFORMATIVE_QUESTIONS
+  REASONING
+  IMAGE_ANALYSIS
+  OTHER
+}
+
+enum ModelRunStatusEnum {
+  PENDING
+  RUNNING
+  COMPLETED
+  FAILED
+}
+
+model User {
+  id        String   @id @default(uuid())
+  role      UserRole @default(USER)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  sessions  Session[]
+}
+
+model Session {
+  id        String   @id @default(uuid())
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id])
+  createdAt DateTime @default(now())
+  prompts   Prompt[]
+}
+
+model Prompt {
+  id                 String              @id @default(uuid())
+  sessionId          String
+  session            Session             @relation(fields: [sessionId], references: [id])
+  content            String
+  imageBase64        String?
+  category           PromptCategoryEnum  @default(OTHER)
+  tags               String[]
+  createdAt          DateTime            @default(now())
+  modelRuns          ModelRun[]
+  blindPresentation  BlindPresentation?
+
+  @@index([sessionId])
+  @@index([category])
+}
+
+model Model {
+  id             String     @id @default(uuid())
+  name           String     @unique
+  provider       String
+  isActive       Boolean    @default(true)
+  supportsVision Boolean    @default(false)
+  createdAt      DateTime   @default(now())
+  modelRuns      ModelRun[]
+}
+
+model ModelRun {
+  id          String             @id @default(uuid())
+  promptId    String
+  prompt      Prompt             @relation(fields: [promptId], references: [id])
+  modelId     String
+  model       Model              @relation(fields: [modelId], references: [id])
+  status      ModelRunStatusEnum  @default(PENDING)
+  startedAt   DateTime?
+  completedAt DateTime?
+  latencyMs   Int?
+  tokenUsage  Json?
+  error       String?
+  response    Response?
+  createdAt   DateTime           @default(now())
+
+  @@index([promptId])
+  @@index([modelId])
+  @@index([status])
+}
+
+model Response {
+  id         String   @id @default(uuid())
+  modelRunId String   @unique
+  modelRun   ModelRun @relation(fields: [modelRunId], references: [id])
+  content    String
+  createdAt  DateTime @default(now())
+}
+
+model BlindPresentation {
+  id         String      @id @default(uuid())
+  promptId   String      @unique
+  prompt     Prompt      @relation(fields: [promptId], references: [id])
+  mapping    Json
+  createdAt  DateTime    @default(now())
+  evaluation Evaluation?
+}
+
+model Evaluation {
+  id                    String             @id @default(uuid())
+  blindPresentationId   String             @unique
+  blindPresentation     BlindPresentation  @relation(fields: [blindPresentationId], references: [id])
+  bestResponseLabel     String
+  createdAt             DateTime           @default(now())
+  scores                ResponseScore[]
+}
+
+model ResponseScore {
+  id             String     @id @default(uuid())
+  evaluationId   String
+  evaluation     Evaluation @relation(fields: [evaluationId], references: [id])
+  responseLabel  String
+  score          Int
+
+  @@unique([evaluationId, responseLabel])
+}

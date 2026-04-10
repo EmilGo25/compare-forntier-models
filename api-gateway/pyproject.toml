@@ -1,0 +1,8 @@
+[project]
+name = "blindbench-api-gateway"
+version = "1.0.0"
+description = "External API gateway for BlindBench — blind LLM comparison platform"
+requires-python = ">=3.11"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
